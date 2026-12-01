@@ -30,8 +30,10 @@ Hoy IT lo crea a mano siguiendo la lista del apartado 6; la Mesa de Requerimient
 
 | Qué | Regla | Ejemplo |
 |---|---|---|
-| Contenedor | `<desarrollo>`: la misma palabra que usan los secretos (`<desarrollo>-db-user`) y el esquema (`app_<area>_<desarrollo>`). Privado. Letras minúsculas, dígitos y guiones, 3 a 63 caracteres | `compensaciones` |
+| Contenedor | El nombre del repositorio del desarrollo sin el prefijo `AGP_`, en minúsculas y con guiones: el mismo nombre que la Mesa da a la Web App. Privado. Letras minúsculas, dígitos y guiones, 3 a 63 caracteres | `AGP_CO_PEOPLE_COMPENSACIONES` → `co-people-compensaciones` |
 | Subdivisión por módulo o tipo | Carpetas virtuales (prefijo del nombre del archivo) dentro del contenedor, no más contenedores | `disciplinarios/evidencias/2026/12/<id>` |
+
+El nombre es el que ya usa SOLPED (`AGP_CO_SUPPLY_CHAIN_SOLPED_SMART_SUITE` → `co-supply-chain-solped-smart-suite`). Se escoge el del repositorio, y no la palabra corta del desarrollo, porque es único en la organización y se reconoce a simple vista, sin consultar nada.
 
 - El **contenedor es el límite de seguridad**: el rol de acceso (apartado 4) se asigna sobre él. Por eso es uno por desarrollo y no uno por módulo: si dos módulos necesitaran
   permisos distintos, serían dos desarrollos.
@@ -79,7 +81,7 @@ Hoy IT lo crea a mano siguiendo la lista del apartado 6; la Mesa de Requerimient
 ```yaml
 env:
   - {name: BLOB_ACCOUNT_URL, value: "https://agpblob<area>.blob.core.windows.net"}
-  - {name: BLOB_CONTAINER, value: "<desarrollo>"}
+  - {name: BLOB_CONTAINER, value: "<nombre-del-repositorio-sin-AGP_>"}
 ```
 
 `BLOB_IDENTITY_CLIENT_ID` (el client id de la identidad) es un *App Setting* de la Web App que fija IT; no se escribe en el repositorio. Si falta `BLOB_ACCOUNT_URL`, la app local usa disco, y en Azure
@@ -88,7 +90,7 @@ no debe arrancar guardando archivos en el disco del contenedor.
 **IT**, por cada desarrollo:
 
 1. Confirma el área (esquema `app_<area>_<desarrollo>`) y la cuenta `agpblob<area>`. Si no existe, la crea con los controles del apartado 5.
-2. Crea el contenedor `<desarrollo>`, privado.
+2. Crea el contenedor con el nombre del apartado 3, privado.
 3. Asigna a la identidad de la Web App el rol del apartado 4 **sobre ese contenedor**.
 4. Fija `BLOB_IDENTITY_CLIENT_ID` en la Web App.
 5. Anota en el expediente del desarrollo: cuenta, contenedor, rol, fecha y quién lo hizo.
@@ -99,9 +101,9 @@ La norma **no es retroactiva**: se ajustan cuando cambien, sin urgencia, salvo q
 
 | Desarrollo | Cuenta | Contenedor | Rol | Diferencia con la norma |
 |---|---|---|---|---|
-| SOLPED Smart Suite | `agpblobdesarrollos` | `co-supply-chain-solped-smart-suite` | Contributor sobre el contenedor | Cuenta compartida; contenedor con el nombre del repositorio |
+| SOLPED Smart Suite | `agpblobdesarrollos` | `co-supply-chain-solped-smart-suite` | Contributor sobre el contenedor | Cuenta compartida (el contenedor ya cumple la norma) |
 | Plataforma RPC | `rpcarchivos31482` | `rpc-archivos` | Contributor sobre la cuenta | Cuenta propia del desarrollo y rol sobre toda la cuenta: no sirve para compartirla |
-| Compensaciones (Disciplinarios) | `agpblobpeople` | `compensaciones` | Contributor sobre el contenedor | Primer caso de esta norma; aún sin crear |
+| Compensaciones (Disciplinarios) | `agpblobpeople` | `co-people-compensaciones` | Contributor sobre el contenedor | Primer caso de esta norma; aún sin crear |
 
 Nombres de variables: SOLPED usa `BLOB_ACCOUNT_URL` y `BLOB_CONTAINER`; RPC usa `RPC_BLOB_ACCOUNT_URL` y `RPC_BLOB_CONTAINER`. Los desarrollos nuevos usan los de esta norma.
 
