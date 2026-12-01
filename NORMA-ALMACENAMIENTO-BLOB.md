@@ -55,23 +55,36 @@ El esquema ya es el nombre que identifica el área y el desarrollo en SQL (`NOME
 
 | Control | Regla |
 |---|---|
-| Red | Cerrada: punto de conexión privado, o solo la salida de la Web App. Sin acceso desde Internet abierto |
+| Red | Cerrada con punto de conexión privado si el desarrollo tiene red virtual. Si no la tiene, **abierta solo con Entra ID**: sin claves compartidas ni acceso público y con los controles del apartado 5.1. No se usan reglas de IP (no sirven, ver 5.1) |
 | Cifrado | En reposo (el de Azure) y TLS 1.2 como mínimo, solo HTTPS |
 | Borrado y cambios | Versiones y recuperación de borrados (*soft delete*) activadas |
-| Retención | La define IT por desarrollo y tipo de archivo; se aplica con una política de la cuenta, no con código de la app |
+| Retención | La define IT con Legal por desarrollo y tipo de archivo; se aplica con una política de la cuenta, no con código de la app. Mientras tanto: versiones sin vencimiento y recuperación de borrados a 30 días (nada se borra solo; los 30 días son la ventana para recuperar lo que alguien borró) |
 | Malware | Análisis con Defender for Storage |
 | Registros | Registro de lecturas y escrituras de datos hacia Log Analytics, con alerta por accesos fuera de lo normal |
 | Validación en la app | Tamaño máximo, tipos permitidos y nombre del archivo se validan **antes** de guardar |
+
+### 5.1 Cuando el desarrollo no tiene red virtual
+
+La integración a una red virtual no es obligatoria. Sin ella, la cuenta queda abierta a Internet, pero **solo se entra con una credencial de Entra ID que tenga rol de datos sobre el contenedor**. Eso es suficiente si se cumple todo lo siguiente:
+
+1. **Sin claves compartidas ni SAS de cuenta, y sin acceso público** (apartado 4). Sin eso, la cuenta abierta no es aceptable.
+2. **Roles de datos solo para la identidad administrada del desarrollo**, sobre su contenedor. Nadie más, ni personas. IT revisa quién puede dar roles sobre la cuenta (Owner y User Access Administrator del grupo de recursos), porque desde ahí se pueden otorgar permisos.
+3. **Registros de acceso a Log Analytics y alerta** por lecturas fuera de lo normal: es lo que permite enterarse de un uso indebido.
+4. **Bloqueo contra eliminación** (`CanNotDelete`) en la cuenta.
+5. **Los controles de la aplicación**: permiso por rol, auditoría de cada vista y ninguna dirección de Azure entregada al navegador.
+6. Recomendado: Defender for Storage.
+
+**No se usan reglas de IP** para limitar la cuenta a la Web App: cuando la Web App y la cuenta están en la misma región, Azure no aplica las reglas de IP a ese tráfico (usa direcciones internas), así que la regla parecería proteger y no lo haría. Solo protegen de verdad la red virtual con punto de conexión de servicio o privado.
 
 **Valores que fija IT** (esta norma no los inventa; se completan una sola vez y se anotan aquí):
 
 | Parámetro | Valor |
 |---|---|
-| Región de las cuentas | Por definir por IT |
+| Región de las cuentas | `brazilsouth`, la misma de las demás cuentas de archivos (2026-12-01) |
 | Tamaño máximo por archivo (hay videos) | Por definir por IT |
 | Tipos permitidos | Por definir por IT |
-| Retención por tipo de archivo | Por definir por IT |
-| Red: punto de conexión privado o IP de la app | Por definir por IT |
+| Retención por tipo de archivo | Provisional: versiones sin vencimiento y recuperación de borrados a 30 días; la definitiva, con Legal |
+| Red | Sin red virtual por ahora: abierta solo con Entra ID y los controles del apartado 5.1 (decisión de IT, 2026-12-01) |
 | Grupo de Entra de auditoría | Por definir por IT |
 
 ## 6. Cómo se pide y qué hace IT (mientras sea manual)
@@ -103,7 +116,7 @@ La norma **no es retroactiva**: se ajustan cuando cambien, sin urgencia, salvo q
 |---|---|---|---|---|
 | SOLPED Smart Suite | `agpblobdesarrollos` | `co-supply-chain-solped-smart-suite` | Contributor sobre el contenedor | Cuenta compartida; contenedor con el nombre del repositorio: se ajusta cuando cambie |
 | Plataforma RPC | `rpcarchivos31482` | `rpc-archivos` | Contributor sobre la cuenta | Cuenta propia del desarrollo y rol sobre toda la cuenta: no sirve para compartirla |
-| Compensaciones (Disciplinarios) | `agpblobpeople` | `app-people-compensaciones` | Contributor sobre el contenedor | Primer caso de esta norma; aún sin crear |
+| Compensaciones (Disciplinarios) | `agpblobpeople` | `app-people-compensaciones` | Contributor sobre el contenedor | Primer caso de esta norma; creada el 2026-12-01 con claves compartidas y acceso público desactivados, versiones, recuperación de borrados a 30 días y bloqueo contra eliminación. Faltan los registros de acceso con su alerta y Defender (IT) |
 
 Nombres de variables: SOLPED usa `BLOB_ACCOUNT_URL` y `BLOB_CONTAINER`; RPC usa `RPC_BLOB_ACCOUNT_URL` y `RPC_BLOB_CONTAINER`. Los desarrollos nuevos usan los de esta norma.
 
