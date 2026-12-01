@@ -76,3 +76,7 @@ Los manifiestos existentes siguen siendo válidos: las reglas de esta norma solo
 ## Cuentas de la plataforma
 
 Las cuentas que crean las tablas y reparten permisos (`mesa_aprovisionador`, `worker_datos_user`) y la cuenta de consulta de IED (`<servidor>_sql`) siguen su propia norma: [NORMA-CUENTAS-SQL.md](NORMA-CUENTAS-SQL.md).
+
+## Archivos
+
+Los archivos que un desarrollo guarda (evidencias, adjuntos, audios) no van en SQL: su cuenta, contenedor y permisos de Azure Blob siguen su propia norma: [NORMA-ALMACENAMIENTO-BLOB.md](NORMA-ALMACENAMIENTO-BLOB.md).

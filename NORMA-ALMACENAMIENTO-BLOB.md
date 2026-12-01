@@ -1,0 +1,112 @@
+# Norma: almacenamiento de archivos en Azure Blob Storage
+
+**Propuesta de IT del 2026-12-01 (fase 1).** Aplica a todo desarrollo que guarde archivos (evidencias, adjuntos, audios, reportes generados) y a IT, que crea y configura el
+almacenamiento. Un desarrollo **no** crea cuentas de almacenamiento ni se da permisos a sí mismo: declara qué necesita y usa lo que IT le asigna.
+
+La norma fija **qué cuenta, qué contenedor y qué permisos** tiene cada desarrollo, para que el acceso sea controlado y un desarrollo nunca comprometa los archivos de otro.
+Hoy IT lo crea a mano siguiendo la lista del apartado 6; la Mesa de Requerimientos todavía no lo automatiza (apartado 8).
+
+## 1. Cuándo se usa Blob y cuándo no
+
+- **Sí:** archivos que el usuario sube o que la app genera y que deben **sobrevivir a un reinicio o a un despliegue**. El disco del contenedor se borra en cada despliegue o reinicio
+  (`NOMENCLATURA-DATOS.md`, `ARQUITECTURA-DESPLIEGUE.md`).
+- **No:** datos que son filas (van en SQL, con su esquema propio) ni archivos que solo se procesan en memoria y se descargan al instante. Un desarrollo que no guarda archivos no pide
+  almacenamiento.
+- Nunca se guarda en Blob un secreto ni una credencial: van en el vault (`PERMISOS-Y-SECRETOS-DEL-WORKER.md`).
+
+## 2. Cuenta de almacenamiento: una por área
+
+| Qué | Regla | Ejemplo |
+|---|---|---|
+| Cuenta | `agpblob<area>`, en minúsculas, sin guiones (límite de Azure: 3 a 24 letras y dígitos, único en todo Azure) | `agpblobpeople` |
+| Área del desarrollo | La misma `<Área>` de `NOMENCLATURA-DATOS.md`: el departamento del responsable en Entra ID. Sale del esquema del desarrollo (`app_<area>_<desarrollo>`) | `app_people_compensaciones` → área `people` |
+
+- **People tiene cuenta propia desde ya** (`agpblobpeople`): sus archivos incluyen datos disciplinarios y de personas.
+- Las demás áreas siguen en la cuenta compartida `agpblobdesarrollos` hasta que IT cree la suya. **La regla del contenedor y los permisos (apartados 3 y 4) aplica igual en ambas.**
+- Una cuenta por área da a cada área sus propias reglas de red, cifrado, retención y registros, y evita que una clave filtrada o un error en un área alcance a otra.
+- Se pasa a una cuenta propia por **desarrollo** solo si Legal o IT piden retención o cifrado distintos para ese desarrollo.
+
+## 3. Contenedor: uno por desarrollo
+
+| Qué | Regla | Ejemplo |
+|---|---|---|
+| Contenedor | `<desarrollo>`: la misma palabra que usan los secretos (`<desarrollo>-db-user`) y el esquema (`app_<area>_<desarrollo>`). Privado. Letras minúsculas, dígitos y guiones, 3 a 63 caracteres | `compensaciones` |
+| Subdivisión por módulo o tipo | Carpetas virtuales (prefijo del nombre del archivo) dentro del contenedor, no más contenedores | `disciplinarios/evidencias/2026/12/<id>` |
+
+- El **contenedor es el límite de seguridad**: el rol de acceso (apartado 4) se asigna sobre él. Por eso es uno por desarrollo y no uno por módulo: si dos módulos necesitaran
+  permisos distintos, serían dos desarrollos.
+- Acceso anónimo desactivado: ningún contenedor es público ni tiene enlaces permanentes.
+
+## 4. Permisos
+
+1. **Identidad administrada.** Cada Web App entra con su identidad administrada (la asignada por el usuario que ya usa la Mesa para el despliegue). **Sin claves ni cadenas de
+   conexión** en el repositorio, en el vault ni en variables.
+2. **El rol va sobre el contenedor, nunca sobre la cuenta ni el grupo de recursos.** *Storage Blob Data Contributor* si la app sube y lee; *Storage Blob Data Reader* si solo lee. Cada
+   desarrollo recibe el rol solo sobre su contenedor.
+3. **Claves de cuenta y SAS de cuenta desactivados** (acceso con clave compartida deshabilitado). Solo se entra por Microsoft Entra ID.
+4. **Descargas con enlaces temporales** que genera la aplicación (delegación de usuario, de minutos y de un solo archivo), solo para quien tiene permiso en la aplicación. Nunca un SAS general
+   ni un enlace sin vencimiento.
+5. **Personas.** Nadie navega los archivos a mano. Quien necesita ver una evidencia la ve **en la aplicación**, con los roles de la aplicación (`ACCESO-Y-ROLES-DEL-DESARROLLO.md`). Para
+   auditoría o emergencia, un grupo de Entra solo de IT con rol de lectura sobre la cuenta, con acceso por tiempo limitado y registrado.
+
+## 5. Protección de los datos
+
+| Control | Regla |
+|---|---|
+| Red | Cerrada: punto de conexión privado, o solo la salida de la Web App. Sin acceso desde Internet abierto |
+| Cifrado | En reposo (el de Azure) y TLS 1.2 como mínimo, solo HTTPS |
+| Borrado y cambios | Versiones y recuperación de borrados (*soft delete*) activadas |
+| Retención | La define IT por desarrollo y tipo de archivo; se aplica con una política de la cuenta, no con código de la app |
+| Malware | Análisis con Defender for Storage |
+| Registros | Registro de lecturas y escrituras de datos hacia Log Analytics, con alerta por accesos fuera de lo normal |
+| Validación en la app | Tamaño máximo, tipos permitidos y nombre del archivo se validan **antes** de guardar |
+
+**Valores que fija IT** (esta norma no los inventa; se completan una sola vez y se anotan aquí):
+
+| Parámetro | Valor |
+|---|---|
+| Región de las cuentas | Por definir por IT |
+| Tamaño máximo por archivo (hay videos) | Por definir por IT |
+| Tipos permitidos | Por definir por IT |
+| Retención por tipo de archivo | Por definir por IT |
+| Red: punto de conexión privado o IP de la app | Por definir por IT |
+| Grupo de Entra de auditoría | Por definir por IT |
+
+## 6. Cómo se pide y qué hace IT (mientras sea manual)
+
+**El desarrollo** declara en su `.agp/runtime.yaml`, como variables (no son secretos), y lo pide a IT en su solicitud:
+
+```yaml
+env:
+  - {name: BLOB_ACCOUNT_URL, value: "https://agpblob<area>.blob.core.windows.net"}
+  - {name: BLOB_CONTAINER, value: "<desarrollo>"}
+```
+
+`BLOB_IDENTITY_CLIENT_ID` (el client id de la identidad) es un *App Setting* de la Web App que fija IT; no se escribe en el repositorio. Si falta `BLOB_ACCOUNT_URL`, la app local usa disco, y en Azure
+no debe arrancar guardando archivos en el disco del contenedor.
+
+**IT**, por cada desarrollo:
+
+1. Confirma el área (esquema `app_<area>_<desarrollo>`) y la cuenta `agpblob<area>`. Si no existe, la crea con los controles del apartado 5.
+2. Crea el contenedor `<desarrollo>`, privado.
+3. Asigna a la identidad de la Web App el rol del apartado 4 **sobre ese contenedor**.
+4. Fija `BLOB_IDENTITY_CLIENT_ID` en la Web App.
+5. Anota en el expediente del desarrollo: cuenta, contenedor, rol, fecha y quién lo hizo.
+
+## 7. Desarrollos que ya usan Blob
+
+La norma **no es retroactiva**: se ajustan cuando cambien, sin urgencia, salvo que IT decida otra cosa. Estado según sus `.agp/runtime.yaml` (no verificado en Azure):
+
+| Desarrollo | Cuenta | Contenedor | Rol | Diferencia con la norma |
+|---|---|---|---|---|
+| SOLPED Smart Suite | `agpblobdesarrollos` | `co-supply-chain-solped-smart-suite` | Contributor sobre el contenedor | Cuenta compartida; contenedor con el nombre del repositorio |
+| Plataforma RPC | `rpcarchivos31482` | `rpc-archivos` | Contributor sobre la cuenta | Cuenta propia del desarrollo y rol sobre toda la cuenta: no sirve para compartirla |
+| Compensaciones (Disciplinarios) | `agpblobpeople` | `compensaciones` | Contributor sobre el contenedor | Primer caso de esta norma; aún sin crear |
+
+Nombres de variables: SOLPED usa `BLOB_ACCOUNT_URL` y `BLOB_CONTAINER`; RPC usa `RPC_BLOB_ACCOUNT_URL` y `RPC_BLOB_CONTAINER`. Los desarrollos nuevos usan los de esta norma.
+
+## 8. Automatización (fase 3, pendiente)
+
+La Mesa no crea hoy cuentas ni contenedores. La intención es una acción de IT, junto a la de datos, que cree la cuenta del área si falta, el contenedor del desarrollo, el rol sobre el
+contenedor y el App Setting, con las reglas de esta norma, y deje constancia en la auditoría. Falta decidir **dónde declara el desarrollo que necesita almacenamiento** (hoy sale de las variables
+`BLOB_*` del `runtime.yaml`; el manifiesto de datos no tiene un lugar para eso). Hasta entonces, el apartado 6 se hace a mano.
