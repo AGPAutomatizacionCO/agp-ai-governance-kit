@@ -325,6 +325,7 @@ OBLIGATORIOS-DEL-DESARROLLO.md → Todo lo obligatorio de un desarrollo (regla, 
 COMO-DEJARLO-FUNCIONAL.md    → Pasos cortos para dejar funcional el acceso, los roles y los secretos, y la lista de comprobación previa a pedir el despliegue
 CONTRATO-TUNEL-ROLES.md      → API `/api/roles-app` con la que habla la pantalla de configuración de roles y secretos: rutas, autenticación con el id_token, cuerpos y errores
 DESPLIEGUE-A-MAIN.md         → Quién decide cómo se publica `main`: IT, con la política de CD por desarrollo (apagado, automático o limitado); qué publica el CD y qué nunca
+NORMA-ALMACENAMIENTO-BLOB.md → Archivos en Azure Blob: una cuenta por área (`agpblob<area>`), un contenedor por desarrollo, rol de identidad administrada solo sobre el contenedor, sin claves, red cerrada y qué hace IT mientras la Mesa no lo automatice
 NORMA-GITHUB-ACTIONS.md      → Reglas obligatorias para no gastar minutos de Actions: 1 para las personas (pedir «sube los cambios» al terminar la tarea), 5 para Claude al subir cambios (van en el CLAUDE.md de cada repo) y 5 para los workflows
 agent-context-package.md       → Cómo entregar contexto a los agentes
 agent-documental.md            → Agente 1: mantiene el expediente técnico
