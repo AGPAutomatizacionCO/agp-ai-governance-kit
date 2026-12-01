@@ -183,6 +183,8 @@ DESARROLLO:
 □ árbol de carpetas
 □ archivos principales de frontend, backend o API
 □ archivo de configuración de ejemplo (.env.example, no el real)
+□ .gitignore (debe excluir .env y .env.*) y la lista de archivos versionados (git ls-files)
+□ URL del repositorio (debe estar en github.com/AGPAutomatizacionCO/<nombre-del-desarrollo>)
 □ package.json, requirements.txt, pyproject.toml u otro equivalente si aplica
 
 No compartas .env real, contraseñas, tokens, llaves ni cadenas de conexión.
@@ -311,7 +313,7 @@ no-aplica      → se excluye del score posible (no penaliza)
   { "id": "TR01", "categoria": "contexto_tecnico", "pregunta": "¿Existe contexto técnico mínimo suficiente para entender el desarrollo?", "peso": 10, "bloqueante": true, "fuente_preferida": "gates_previos.documental" },
   { "id": "TR02", "categoria": "trazabilidad", "pregunta": "¿Lo implementado corresponde al alcance, tarea o necesidad documentada?", "peso": 15, "bloqueante": true, "fuente_preferida": "diff vs specs/003-tasks.md" },
   { "id": "TR03", "categoria": "arquitectura_separacion", "pregunta": "¿La arquitectura general y la separación frontend/backend están justificadas según el tipo de solución?", "peso": 15, "bloqueante": false, "fuente_preferida": "código/diff" },
-  { "id": "TR04", "categoria": "seguridad_basica", "pregunta": "¿El desarrollo evita secretos, credenciales hardcodeadas, tokens reales y llaves privadas, y lee su configuración de variables de entorno (con .env.example, nunca un .env real versionado)?", "peso": 20, "bloqueante": true, "fuente_preferida": "PASO 3" },
+  { "id": "TR04", "categoria": "seguridad_basica", "pregunta": "¿El desarrollo evita secretos, credenciales hardcodeadas, tokens reales y llaves privadas, y lee su configuración de variables de entorno (con .env.example, nunca un .env real versionado), con .gitignore que excluya .env y .env.* y sin datos reales ni claves en los archivos versionados?", "peso": 20, "bloqueante": true, "fuente_preferida": "PASO 3" },
   { "id": "TR05", "categoria": "datos_integraciones", "pregunta": "¿Están claras las fuentes de datos, integraciones, archivos externos, APIs, owners y restricciones de acceso?", "peso": 10, "bloqueante": false, "fuente_preferida": "spec.md / código" },
   { "id": "TR06", "categoria": "pruebas_evidencia", "pregunta": "¿Existe evidencia suficiente de pruebas para el desarrollo evaluado?", "peso": 15, "bloqueante": true, "fuente_preferida": "gates_previos.pruebas" },
   { "id": "TR07", "categoria": "operabilidad", "pregunta": "¿Existe información mínima para ejecutar, usar, desplegar, soportar o mantener la solución cuando aplique?", "peso": 5, "bloqueante": false, "fuente_preferida": "deployment-notes / monitoring-notes" },
@@ -404,7 +406,7 @@ cualquiera de estos hallazgos:
 ```json
 [
   { "id": "B01", "criterio": "Secreto, token, llave, credencial o cadena de conexión real detectada", "fuente": "PASO 3" },
-  { "id": "B02", "criterio": "Archivo .env real incluido (no .env.example)", "fuente": "PASO 3 / archivos recibidos" },
+  { "id": "B02", "criterio": "Archivo .env real incluido o versionado en el repositorio (no .env.example), o .gitignore sin .env", "fuente": "PASO 3 / archivos recibidos / git ls-files" },
   { "id": "B04", "criterio": "Frontend conectado directamente a base de datos o sistema crítico sin capa intermedia", "fuente": "TR03" },
   { "id": "B05", "criterio": "Cambio en producción sin aprobación o revisión humana documentada", "fuente": "TR08 / human-review.md" },
   { "id": "B06", "criterio": "Código ejecutable sin evidencia mínima de pruebas", "fuente": "TR06" },
@@ -418,7 +420,8 @@ cualquiera de estos hallazgos:
   { "id": "B14", "criterio": "Ausencia de plan de rollback o monitoreo en solución de criticidad alta", "fuente": "condiciones_activas = criticidad-alta / en-produccion" },
   { "id": "B15", "criterio": "Contradicción confirmada contra Constitución o Harness", "fuente": "TR09 — prioridad máxima" },
   { "id": "B16", "criterio": "gates_previos.documental.puede_avanzar = false", "fuente": "gates_previos" },
-  { "id": "B17", "criterio": "gates_previos.pruebas.puede_avanzar = false o evidencia_valida = invalida", "fuente": "gates_previos" }
+  { "id": "B17", "criterio": "gates_previos.pruebas.puede_avanzar = false o evidencia_valida = invalida", "fuente": "gates_previos" },
+  { "id": "B18", "criterio": "Repositorio fuera de github.com/AGPAutomatizacionCO/<nombre-del-desarrollo> (cuenta personal u otra organización), o código incompleto: faltan archivos que el Dockerfile, los HTML o el servidor referencian", "fuente": "URL del repositorio / git ls-files" }
 ]
 ```
 

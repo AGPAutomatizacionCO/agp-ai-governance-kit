@@ -741,7 +741,8 @@ pendientes:
 El Agente de Revisión Técnica debe bloquear o marcar como no conforme si detecta:
 
 * Secreto real.
-* Archivo `.env` real.
+* Archivo `.env` real, versionado en el repositorio, o `.gitignore` que no excluya `.env` y `.env.*`.
+* Repositorio fuera de `github.com/AGPAutomatizacionCO/<nombre-del-desarrollo>`, o código incompleto (faltan archivos que el Dockerfile, los HTML o el servidor referencian).
 * Datos sensibles no autorizados.
 * Cambio en producción sin aprobación.
 * Tarea no aprobada.

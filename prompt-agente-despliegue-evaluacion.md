@@ -94,12 +94,12 @@ disponibles (o dime la ruta del repo si ya está clonado y tengo acceso):
 □ .github/agp-deploy.json
 □ Dockerfile(s)
 □ .github/workflows/*.yml
-□ .env.example
+□ .env.example y .gitignore (debe excluir .env y .env.*)
 □ package.json / requirements.txt
 □ specs/007-deployment-notes.md (y la lista de archivos de specs/)
 □ README.md
 
-No compartas un .env real ni credenciales.
+No compartas un .env real ni credenciales. El repositorio debe estar en github.com/AGPAutomatizacionCO/<nombre-del-desarrollo> y traer todo lo que referencian el Dockerfile y el perfil; si falta algo, repórtalo como hallazgo.
 ```
 
 ---
