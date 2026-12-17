@@ -37,6 +37,7 @@ sin cambiar lo existente.
 | `src/styles/encabezado-estandar.css` | `src/styles/encabezado-estandar.css` | Sus estilos, acotados a `.agp-encabezado`. |
 | `src/hooks/useTemaAgp.js`, `useIdiomaAgp.js` | `src/hooks/` | El modo claro / oscuro y el idioma ES / PT que usa el encabezado; quedan guardados en el navegador. |
 | `src/components/EncabezadoAgp.test.jsx` | `src/components/EncabezadoAgp.test.jsx` | La prueba del contrato del encabezado (vitest): marcas, nombre y menú de usuario. Corre en el CI del desarrollo. |
+| `src/components/AgpMarca.jsx` | `src/components/AgpMarca.jsx` | El logo corporativo de AGP (el mismo trazado del menú lateral de la Mesa) que usa la pantalla de login. Se copia sin cambios. |
 | `src/components/AgpLogo.jsx`, `Icon.jsx` | `src/components/` | Piezas que usan la pantalla y el encabezado (si el desarrollo ya las tiene, no se pisan; el encabezado necesita los iconos `sun` y `moon`). |
 | `backend/src/helpers/auth.py` | `backend/src/helpers/auth.py` | `require_auth`: valida el `id_token` de Entra ID. |
 | `backend/src/helpers/roles_mesa.py` | `backend/src/helpers/roles_mesa.py` | Lee el rol y los permisos de quien inicia sesión por el túnel de la Mesa (`GET /api/roles-app/<id>/mios`, con el mismo `id_token`): caché corta y falla cerrada. Solo lee: la app no crea ni escribe tablas de roles. Ver `COMO-DEJARLO-FUNCIONAL.md`. |

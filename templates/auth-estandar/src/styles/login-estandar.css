@@ -1,10 +1,12 @@
-/* Estilos que necesita la pantalla de login estándar de AGP para verse IGUAL en cualquier desarrollo, sin depender del CSS global de la Mesa.
-   Todo va acotado a #login-screen: no cambia el resto de la aplicación. Reproduce lo que la Mesa define globalmente (reinicio de márgenes,
-   fuente, color de marca y la regla .screen.active); si cambia el diseño aprobado, se cambia aquí y en templates/auth-estandar del kit. */
+/* Pantalla de login estándar de AGP, diseño «Horizonte AGP» (aprobado por IT el 2026-12-17). Se ve IGUAL en cualquier desarrollo, sin depender
+   del CSS global de la Mesa. Todo va acotado a #login-screen y las animaciones se llaman agp-login-*: no cambia el resto de la aplicación.
+   Reproduce lo que la Mesa define globalmente (reinicio de márgenes, fuente, color de marca y la regla .screen.active); si cambia el diseño
+   aprobado, se cambia aquí y en templates/auth-estandar del kit. Con «reducir movimiento» del sistema, la pantalla queda quieta y completa. */
 #login-screen {
   --brand: #8FC5CF;
   --text-on-brand: #0B2F36;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  --login-arco: #A9DBE6;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
 }
 #login-screen *, #login-screen *::before, #login-screen *::after {
   box-sizing: border-box;
@@ -17,4 +19,119 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+#login-screen.login-agp {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  height: 100vh;
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #000000 0%, #113244 100%);
+}
+
+/* ── Fondo: aurora, órbitas y horizonte (decorativo) ── */
+#login-screen .login-fondo { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#login-screen .login-aurora { position: absolute; border-radius: 50%; filter: blur(60px); animation: agp-login-deriva 22s ease-in-out infinite alternate; }
+#login-screen .login-aurora--1 { left: 44vw; top: 5%; width: 48vw; height: 48%; background: radial-gradient(closest-side, rgba(79, 163, 189, .42), transparent); }
+#login-screen .login-aurora--2 { left: 5vw; top: 32%; width: 44vw; height: 42%; background: radial-gradient(closest-side, rgba(17, 90, 120, .55), transparent); animation-duration: 28s; animation-delay: -9s; }
+#login-screen .login-aurora--3 { left: 70vw; top: 37%; width: 33vw; height: 37%; background: radial-gradient(closest-side, rgba(169, 219, 230, .22), transparent); animation-duration: 18s; animation-delay: -4s; }
+#login-screen .login-anillo { position: absolute; border-radius: 50%; }
+#login-screen .login-orbita--exterior { left: 3.125vw; top: calc(75% - 15.625vw); width: 187.5vw; height: 187.5vw; border: 1px solid rgba(169, 219, 230, .10); }
+#login-screen .login-orbita--interior { left: 11.72vw; top: calc(75% - 7.03vw); width: 170.31vw; height: 170.31vw; border: 1px solid rgba(169, 219, 230, .16); }
+#login-screen .login-chispa {
+  background: conic-gradient(from -5deg, transparent 0deg, rgba(169, 219, 230, .95) 5deg, transparent 10deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+#login-screen .login-chispa--exterior { left: 3.125vw; top: calc(75% - 15.625vw); width: 187.5vw; height: 187.5vw; animation: agp-login-orbita-exterior 13s ease-in-out infinite alternate; }
+#login-screen .login-chispa--interior { left: 11.72vw; top: calc(75% - 7.03vw); width: 170.31vw; height: 170.31vw; animation: agp-login-orbita-interior 10s ease-in-out infinite alternate; }
+#login-screen .login-halo { left: 18.75vw; top: 75%; width: 156.25vw; height: 156.25vw; box-shadow: 0 -30px 120px rgba(79, 163, 189, .4); animation: agp-login-respirar 6s ease-in-out infinite; }
+#login-screen .login-planeta {
+  left: 18.75vw; top: 75%; width: 156.25vw; height: 156.25vw;
+  background: radial-gradient(circle at 50% 8%, #0D3348 0%, #050F17 40%, #000000 70%);
+  box-shadow: 0 -2px 0 var(--login-arco), 0 -18px 60px rgba(143, 197, 207, .28);
+}
+#login-screen .login-chispa--horizonte {
+  left: calc(18.75vw - 4px); top: calc(75% - 4px); width: calc(156.25vw + 8px); height: calc(156.25vw + 8px);
+  background: conic-gradient(from -6deg, transparent 0deg, #FFFFFF 6deg, transparent 12deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 5px));
+  filter: drop-shadow(0 0 8px var(--login-arco));
+  animation: agp-login-orbita-horizonte 8s ease-in-out infinite alternate;
+}
+
+/* ── Contenido ── */
+#login-screen .login-cabecera { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 32px clamp(20px, 7.5vw, 96px) 0; }
+#login-screen .login-logo { display: block; overflow: visible; }
+#login-screen .login-logo .agp-marca-arco { animation: agp-login-brillo 4s ease-in-out infinite; }
+#login-screen .login-cuerpo {
+  position: relative; z-index: 1; flex: 1; width: 100%; max-width: 1280px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 64px;
+  padding: 24px clamp(20px, 7.5vw, 96px) 22vh;
+}
+#login-screen .login-marca { max-width: 500px; display: flex; flex-direction: column; gap: 18px; }
+#login-screen .login-antetitulo { font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--login-arco); }
+#login-screen .login-titulo { font-size: clamp(32px, 3.75vw, 48px); line-height: 1.08; font-weight: 800; letter-spacing: -1.2px; overflow-wrap: anywhere; }
+#login-screen .login-titulo-acento { color: var(--login-arco); }
+#login-screen .login-descripcion { font-size: 17px; line-height: 1.65; color: rgba(255, 255, 255, .78); }
+#login-screen .login-etiquetas { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+#login-screen .login-etiqueta { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(169, 219, 230, .25); background: rgba(6, 22, 33, .5); font-size: 13px; color: rgba(255, 255, 255, .88); }
+#login-screen .login-etiqueta svg { color: var(--login-arco); }
+#login-screen .login-tarjeta {
+  width: 100%; max-width: 400px; flex-shrink: 0; padding: 32px; border-radius: 20px;
+  background: rgba(6, 22, 33, .72); border: 1px solid rgba(169, 219, 230, .22);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5); backdrop-filter: blur(14px);
+  display: flex; flex-direction: column; gap: 18px;
+}
+#login-screen .login-tarjeta-titulo { font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+#login-screen .login-tarjeta-texto { font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, .75); }
+#login-screen .login-error { padding: 12px 14px; border-radius: 10px; background: rgba(220, 83, 83, .14); border: 1px solid rgba(240, 120, 120, .55); color: #FFD9D9; font-size: 13px; line-height: 1.5; }
+#login-screen .login-boton {
+  position: relative; overflow: hidden; width: 100%; height: 50px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 12px; background: #FFFFFF; color: #111827;
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .35); transition: transform .15s, box-shadow .15s;
+}
+#login-screen .login-boton:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+#login-screen .login-boton:focus-visible { outline: 3px solid var(--login-arco); outline-offset: 3px; }
+#login-screen .login-boton-texto { position: relative; }
+#login-screen .login-cargando { position: relative; overflow: hidden; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid rgba(169, 219, 230, .25); color: rgba(255, 255, 255, .8); font-size: 14px; }
+#login-screen .login-barrido { position: absolute; top: 0; bottom: 0; left: 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(169, 219, 230, .6), transparent); animation: agp-login-barrido 5s ease-in-out infinite; }
+#login-screen .login-cargando .login-barrido { animation-duration: 1.6s; }
+#login-screen .login-correo { font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .72); }
+#login-screen .login-correo strong { color: var(--login-arco); font-weight: 700; }
+#login-screen .login-separador { height: 1px; background: rgba(169, 219, 230, .16); }
+#login-screen .login-exclusivo { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255, 255, 255, .62); }
+#login-screen .login-pie { position: relative; z-index: 1; padding: 0 20px 24px; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .6); }
+
+/* ── Entrada y animaciones ── */
+#login-screen .login-entra { animation: agp-login-subir .9s cubic-bezier(.2, .7, .2, 1) both; }
+#login-screen .login-entra--1 { animation-delay: .1s; }
+#login-screen .login-entra--2 { animation-delay: .25s; }
+#login-screen .login-entra--3 { animation-delay: .35s; }
+@keyframes agp-login-subir { from { opacity: 0; transform: translateY(18px); } }
+@keyframes agp-login-brillo { 0%, 100% { filter: drop-shadow(0 0 2px rgba(169, 219, 230, .35)); } 50% { filter: drop-shadow(0 0 9px rgba(169, 219, 230, 1)); } }
+@keyframes agp-login-deriva { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(7vw, -5%) scale(1.15); } 100% { transform: translate(-5vw, 4%) scale(.95); } }
+@keyframes agp-login-respirar { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes agp-login-barrido { 0%, 65% { transform: translateX(-150%); } 100% { transform: translateX(380%); } }
+@keyframes agp-login-orbita-horizonte { from { transform: rotate(-36deg); } to { transform: rotate(4deg); } }
+@keyframes agp-login-orbita-interior { from { transform: rotate(3deg); } to { transform: rotate(-42deg); } }
+@keyframes agp-login-orbita-exterior { from { transform: rotate(-48deg); } to { transform: rotate(3deg); } }
+@keyframes agp-login-orbita-movil { from { transform: rotate(-24deg); } to { transform: rotate(22deg); } }
+
+/* ── Celular y ventanas angostas: una columna, se puede desplazar ── */
+@media (max-width: 900px) {
+  #login-screen.screen.active { overflow-y: auto; }
+  #login-screen.login-agp { height: auto; }
+  #login-screen .login-cabecera { padding-top: 24px; }
+  #login-screen .login-cuerpo { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 24px; padding-top: 40px; padding-bottom: 26vh; }
+  #login-screen .login-tarjeta { max-width: none; padding: 24px 20px; }
+  #login-screen .login-descripcion { font-size: 15px; }
+  #login-screen .login-orbita--exterior, #login-screen .login-orbita--interior, #login-screen .login-chispa--exterior, #login-screen .login-chispa--interior { display: none; }
+  #login-screen .login-halo, #login-screen .login-planeta { left: -77vw; top: 82%; width: 256vw; height: 256vw; }
+  #login-screen .login-chispa--horizonte { left: calc(-77vw - 4px); top: calc(82% - 4px); width: calc(256vw + 8px); height: calc(256vw + 8px); animation-name: agp-login-orbita-movil; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #login-screen *, #login-screen *::before, #login-screen *::after { animation: none !important; transition: none !important; }
 }
