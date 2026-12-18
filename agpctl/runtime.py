@@ -19,7 +19,7 @@ from agpctl import runtime_contrato
 API_VERSION = "runtime.agp/v1"
 _NOMBRE_ENV = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 _NOMBRE_SECRETO = re.compile(r"^[A-Za-z0-9-]{1,127}$")
-_RESERVADAS = ("WEBSITES_", "DOCKER_", "AZURE_", "AGP_DEV_", "AGP_ENSAYO", "MSAL_", "GITHUB_APP_")
+_RESERVADAS = ("WEBSITES_", "WEBSITE_", "DOCKER_", "AZURE_", "AGP_DEV_", "AGP_ENSAYO", "MSAL_", "GITHUB_APP_")
 _DEL_SISTEMA = {"PATH", "HOME", "PWD", "USER", "HOSTNAME", "LANG", "LC_ALL", "TZ", "PYTHONPATH", "PYTHONUNBUFFERED", "PORT",
                 "NODE_ENV", "CI", "TERM", "SHELL", "TMPDIR", "TEMP", "TMP", "DEBUG"}
 # Catálogo IED de solo lectura (Mesa: fuentes_solo_lectura.py). Prefijo de variable -> id de fuente.
@@ -93,7 +93,7 @@ def clasificar(nombre: str, defecto: str | None) -> tuple[str, str]:
         return "omitir", "variable del sistema"
     if any(nombre.startswith(p) for p in _RESERVADAS):
         return "omitir", "la fija la plataforma o la Mesa; un desarrollo no la redefine"
-    if nombre.startswith(("VITE_", "NEXT_PUBLIC_")):
+    if nombre.startswith(("VITE_", "NEXT_PUBLIC_", "EXPO_PUBLIC_")):
         return "build", "se fija al COMPILAR el frontend, no al ejecutar: la Mesa no la entrega en runtime"
     prefijo = nombre.split("_", 1)[0]
     if prefijo in _FUENTES and (_SECRETO.search(nombre) or nombre.endswith("_DB")):
