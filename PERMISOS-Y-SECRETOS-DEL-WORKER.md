@@ -28,8 +28,8 @@ El manifiesto y el código deben coincidir. Si el código usa una tabla u operac
 
 ## 3. Qué se concede y qué no
 
-- Por tabla: `SELECT`, `INSERT` y `UPDATE`. `INSERT` y `UPDATE` sobre tablas **preexistentes** son una excepción que IT ve resaltada y exige explicar el motivo en la descripción de la tabla.
-- **Nunca** `DELETE` ni permisos de esquema (`ALTER`, `CONTROL`, `CREATE`...).
+- Por tabla: `SELECT`, `INSERT`, `UPDATE` y `DELETE`. `INSERT`, `UPDATE` y `DELETE` sobre tablas **preexistentes** son una excepción que IT ve resaltada y exige explicar el motivo en la descripción de la tabla. `DELETE` se concede solo a las tablas que lo declaran (decisión de IT del 2026-11-18): el plan las lista primero y con el permiso en rojo.
+- **Nunca** permisos de esquema (`ALTER`, `CONTROL`, `CREATE`...).
 - La sensibilidad de la tabla y de sus columnas es **informativa**: no bloquea ni exige una aprobación aparte del dueño del dato (decisión del 2026-11-05). La delegación del `SELECT` al worker sigue siendo una configuración de la base.
 - Las columnas marcadas como sensibles (p. ej. correos) no bloquean, pero IT las ve resaltadas: aprobar el documento es aprobar esa excepción.
 - Una cuenta de solo lectura general del catálogo del IED (`fuentes: [...]` en `runtime.yaml`) existe para casos de consulta amplia y está limitada a una **lista cerrada**; para un desarrollo concreto
@@ -99,7 +99,7 @@ migra o respalda esos archivos (el despliegue de la Mesa sobre una Web App exist
 
 1. El manifiesto declara cada base con su `server` y cada tabla con su esquema real, operaciones mínimas y sensibilidad honesta.
 2. `runtime.yaml` declara, por base, la variable `<PREFIJO>DB_NAME` y los tres secretos, y el código los lee.
-3. No hay `DELETE` en lo declarado, ni permisos de esquema sobre tablas preexistentes.
+3. `DELETE` solo en las tablas donde el código borra filas (con el motivo en la descripción); ningún permiso de esquema sobre tablas preexistentes.
 4. Si lee tablas de otra persona o área, el dueño del dato sabe que debe delegar el `SELECT` al worker.
 5. La librería de conexión corresponde al stack del backend (sección 5.1); en Python, el Dockerfile instala el driver ODBC completo (`msodbcsql*`, `unixodbc` y `libgssapi-krb5-2`). El frontend no lleva ninguna.
 6. Si la Web App ya existe, IT la adopta primero («Adoptar recursos existentes») y el publicador propio se retira: el único camino de publicación es el que dispara la Mesa.

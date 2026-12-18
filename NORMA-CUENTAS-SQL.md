@@ -9,7 +9,7 @@ por servidor, que se escribe una vez, se usa en ese momento y se descarta: nunca
 | Cuenta | Una por | Para qué | Qué puede | Qué nunca puede |
 |---|---|---|---|---|
 | `mesa_aprovisionador` | base | La Mesa crea esquemas, usuarios y roles de cada desarrollo | `CREATE SCHEMA`, `ALTER ANY USER`, `ALTER ANY ROLE` | Leer o escribir datos |
-| `worker_datos_user` | base | El worker crea las tablas propias y reparte permisos a los desarrollos | `SELECT`, `INSERT`, `UPDATE` de toda la base **WITH GRANT OPTION** y el rol `worker_datos` (`CREATE TABLE`) | `DELETE`, `ALTER` sobre lo ajeno, `CONTROL` |
+| `worker_datos_user` | base | El worker crea las tablas propias y reparte permisos a los desarrollos | `SELECT`, `INSERT`, `UPDATE` (y `DELETE` cuando IT elige delegarlo en «Datos») de toda la base **WITH GRANT OPTION** y el rol `worker_datos` (`CREATE TABLE`) | `ALTER` sobre lo ajeno, `CONTROL` |
 | `<servidor>_sql` | servidor | La consola de administrador de IED ejecuta SQL | Leer, escribir y crear o alterar objetos (`db_datareader`, `db_datawriter`, `db_ddladmin`, `EXECUTE`) | **Otorgar o quitar permisos**, administrar usuarios o roles (sin `db_owner` ni `db_securityadmin`; `DENY ALTER ANY USER/ROLE`), tener `CONTROL` |
 | `app_<área>_<desarrollo>_app` | desarrollo | La aplicación del desarrollo | Solo lo que declara su manifiesto y IT aprobó (`NOMENCLATURA-DATOS.md`) | Nada fuera de su esquema y de las tablas aprobadas |
 
@@ -39,7 +39,7 @@ del servidor con el valor `pendiente-de-configurar` y asigna «Key Vault Secrets
 4. **Las claves nacen en la Mesa** (aleatorias, que cumplen la política de Azure SQL) y van directo al vault: nadie las ve ni las escribe. Rotarlas es una opción explícita.
 5. **Una acción por servidor:** «Configurar accesos» crea, con la misma credencial, las cuentas del worker de cada base elegida y la de consulta. Cada parte es independiente: si una falla, las
    demás se hacen igual y el resultado dice qué salió. Repetir el botón repara.
-6. **El worker siempre delega** (`SELECT, INSERT, UPDATE` con `WITH GRANT OPTION`): reparte permisos a los desarrollos sobre cualquier tabla de la base, sin pedirle al DBA tabla por tabla. Lo
+6. **El worker siempre delega** (`SELECT, INSERT, UPDATE` con `WITH GRANT OPTION`; `DELETE` también si IT elige delegarlo para esa base, y solo se concede a las tablas que lo declaran): reparte permisos a los desarrollos sobre cualquier tabla de la base, sin pedirle al DBA tabla por tabla. Lo
    que se concede a cada desarrollo lo fija el plan que IT aprueba (script cerrado por hash); la sensibilidad de las tablas es informativa y no pide una aprobación aparte (IT aprueba el contrato completo una sola vez).
    El precio: el worker puede leer toda esa base.
 

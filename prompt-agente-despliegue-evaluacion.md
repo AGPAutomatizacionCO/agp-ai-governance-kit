@@ -297,7 +297,7 @@ manifiesto_datos    ai/outputs/data-access-manifest.json existe si
                     `python -m agpctl datos check --repo <repo>` y copia su
                     salida literal. Con `valid: false` este requisito va `falta`
                     con cada `issue`; si no puedes ejecutarla, `no_verificable`,
-                    nunca `ok`. Nunca `DELETE` en `operaciones_permitidas`.
+                    nunca `ok`. `DELETE` solo en las tablas donde el código borra filas, con el motivo en la `descripcion`.
 contexto_docker     el .dockerignore del contexto del perfil (si existe) NO excluye
                     lo que el Dockerfile copia con COPY/ADD. Patrones como
                     *.json, *.html o *.md excluyen package.json, index.html o
