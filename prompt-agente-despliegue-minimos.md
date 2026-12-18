@@ -75,7 +75,7 @@ Si el repositorio trae `agpctl` (kit fijado en `.agp/governance.yaml`), úsalo: 
 - Guía: `NORMA-GITHUB-ACTIONS.md`.
 
 ### 5. `manifiesto_datos`
-- Si el código usa SQL (`pyodbc`, `sqlalchemy`, `mssql`, cadenas de conexión, migraciones): existe `ai/outputs/data-access-manifest.json`, válido contra `schemas/data-access-manifest.schema.json`; tablas propias con `crear_en_despliegue: true` y `tipo` por columna; claves enteras con `autoincremental: true`; tablas preexistentes sin esquemas `app_*` y sin `DELETE`; `operaciones_permitidas` es lo que el código realmente ejecuta. Si `ai/outputs/*` está ignorado en `.gitignore`, existe la excepción para el manifiesto.
+- Si el código usa SQL (`pyodbc`, `sqlalchemy`, `mssql`, cadenas de conexión, migraciones): existe `ai/outputs/data-access-manifest.json`, válido contra `schemas/data-access-manifest.schema.json`; tablas propias con `crear_en_despliegue: true` y `tipo` por columna; claves enteras con `autoincremental: true`; tablas preexistentes sin esquemas `app_*` y `DELETE` solo donde el código borra filas (con el motivo en la descripción); `operaciones_permitidas` es lo que el código realmente ejecuta. Si `ai/outputs/*` está ignorado en `.gitignore`, existe la excepción para el manifiesto.
 - Si no usa SQL: estado `no_aplica`.
 - Comando: `python -m agpctl datos check --repo .`
 - Guía: `NOMENCLATURA-DATOS.md`, `schemas/data-access-manifest.schema.json`, `templates/data-access-manifest.example.json`, `templates/data-access-manifest.crear-tablas.example.json`, `PERMISOS-Y-SECRETOS-DEL-WORKER.md`, `NORMA-CUENTAS-SQL.md`.

@@ -138,7 +138,7 @@ El Agente de Despliegue puede:
   tabla se marca como pendiente de decisión de IT, sin inventar la librería.
 * Al armar `MapeoAccesoBD` y revisar `.agp/runtime.yaml`, aplicar `PERMISOS-Y-SECRETOS-DEL-WORKER.md`: cada fuente con su `server` de Azure SQL y sus tablas con el
   esquema **real**; por cada base, la variable `<PREFIJO>DB_NAME` y los tres secretos `<PREFIJO>DB_SERVER|USER|PASSWORD` con nombres `<desarrollo>-<base>-db-server|username|password`;
-  solo `SELECT`/`INSERT`/`UPDATE` (nunca `DELETE`); y el aviso de que el dueño del dato delega el `SELECT` al worker. Reportar como bloqueo un manifiesto con `server: null`, un
+  `SELECT`/`INSERT`/`UPDATE` y `DELETE` solo donde el código borra filas, con el motivo en la descripción; y el aviso de que el dueño del dato delega el `SELECT` al worker. Reportar como bloqueo un manifiesto con `server: null`, un
   esquema inventado o una base sin su conexión declarada: la Mesa los rechaza al generar el plan.
 * **SQLite no es un origen de despliegue.** Si el código usa SQLite (o cualquier archivo local) para datos propios, no se declara como fuente: se declara como **tabla propia nueva** en el
   esquema `app_<área>_<desarrollo>` con el nombre `App_<Área>_<Desarrollo>_<tabla>`, con `crear_en_despliegue: true`, los tipos de columna de SQL Server y `migracion_desde: {motor: sqlite, tabla: ...}`

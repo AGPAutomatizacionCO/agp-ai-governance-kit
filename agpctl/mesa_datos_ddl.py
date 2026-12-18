@@ -1,8 +1,8 @@
 # ESPEJO de la Mesa de Requerimientos (backend/src/helpers/datos_ddl.py), copiado sin cambios de lógica: solo se adaptan los imports.
 # La Mesa es la fuente de verdad: son las mismas reglas con las que valida el plan antes de que IT apruebe.
 # Si la Mesa cambia una regla, se regenera con `python scripts/sincronizar_espejos_mesa.py --mesa <repo de la Mesa>`; no se edita a mano.
-# ESPEJO-COMMIT: 3b311cdd4851b068973ea7bfb4ec04398075e16c
-# ESPEJO-SHA256: fa8ca2757f7d13cf7544ef85c522770ae95b54dc5dd3b7b72dc7c70cde4b2267
+# ESPEJO-COMMIT: 4920a98d9e7004394a5b55c8d3bdfbcfa42812a8
+# ESPEJO-SHA256: 2c6622834ba5adc61e58ce813c2787ccc70318cb723ff65ceda3428e2d9784cc
 # ===== ESPEJO DE LA MESA: inicio del código (no editar a mano; regenerar con scripts/sincronizar_espejos_mesa.py) =====
 """Tablas propias de un desarrollo: validar la norma de nombres y generar el T-SQL que las crea (sin ejecutar nada).
 
@@ -273,6 +273,8 @@ def revisar_tablas_a_crear(mapeo):
                     problemas.append(f"{etiqueta}: la clave de {campo} ({', '.join(cols)}) ocupa {sum(pesos)} bytes y el máximo es {_MAX_CLAVE_BYTES}")
         if not tabla.get("operaciones_permitidas"):
             problemas.append(f"{etiqueta}: no declara operaciones_permitidas (la cuenta de la aplicación no tendría ningún permiso)")
+        if tabla.get("plantilla") == "roles" and set(tabla.get("operaciones_permitidas") or []) - {"SELECT"}:
+            problemas.append(f"{etiqueta}: las tablas de roles solo admiten SELECT para la app; escribe la Mesa por el túnel de roles")
     return problemas
 
 
@@ -341,6 +343,9 @@ def generar_script(mapeo, rol, servidor=None, base=None):
                        f"REFERENCES {_q(esquema)}.{_q(destino)} ({_q(columna_destino)});", ""]
     for _, tabla in tablas:
         operaciones = [o for o in _OPERACIONES if o in tabla["operaciones_permitidas"]]
+        if tabla.get("plantilla") == "roles":
+            # Tablas de roles (spec 025 §4.1): la app solo lee. Se revoca la escritura aunque un despliegue anterior o un DBA la hubiera dado.
+            lineas.append(f"REVOKE INSERT, UPDATE, DELETE ON OBJECT::{_q(esquema)}.{_q(tabla['table'])} FROM {_q(rol)};")
         if operaciones:
             lineas.append(f"GRANT {', '.join(operaciones)} ON OBJECT::{_q(esquema)}.{_q(tabla['table'])} TO {_q(rol)};")
     lecturas = sorted({(e, t["table"]) for e, t in tablas_a_leer(mapeo, servidor, base)}) if base else []

@@ -83,7 +83,7 @@
     "manifiesto_datos": {
       "titulo": "Manifiesto de datos si usa SQL",
       "queSePide": "`ai/outputs/data-access-manifest.json` válido contra el esquema del kit cuando el desarrollo toca SQL; `no_aplica` si no lo usa.",
-      "comoSeCorrige": "Declara las tablas con `operaciones_permitidas` reales; las propias con `crear_en_despliegue: true`, `tipo` por columna y `autoincremental: true` en claves enteras; las preexistentes sin esquemas `app_*` y sin DELETE.",
+      "comoSeCorrige": "Declara las tablas con `operaciones_permitidas` reales; las propias con `crear_en_despliegue: true`, `tipo` por columna y `autoincremental: true` en claves enteras; las preexistentes sin esquemas `app_*` y con DELETE solo donde el código borra filas (con el motivo en la descripción).",
       "guias": [
         {
           "titulo": "Nomenclatura de datos",

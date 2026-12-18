@@ -232,9 +232,9 @@ El segundo bloque es **incorrecto**: una fuente con `motor` que empieza por `sql
 
 ## 15. Permisos de datos mínimos
 
-**Regla.** Por tabla solo `SELECT`, `INSERT` y `UPDATE`; **nunca `DELETE`** ni permisos de esquema. `INSERT`/`UPDATE` sobre tablas preexistentes son una excepción que IT ve resaltada y que se explica en la `descripcion` de la tabla. Las columnas sensibles no bloquean:
+**Regla.** Por tabla solo `SELECT`, `INSERT`, `UPDATE` y, si el código realmente borra filas, `DELETE` (decisión de IT del 2026-11-18); **nunca permisos de esquema**. `INSERT`/`UPDATE`/`DELETE` sobre tablas preexistentes son una excepción que IT ve resaltada (las tablas con `DELETE` van primero en el plan, con el permiso en rojo) y que se explica en la `descripcion` de la tabla. Las columnas sensibles no bloquean:
 IT las ve resaltadas. Lo que no está declarado no se concede.
-**Incorrecto.** `DELETE` en `operaciones_permitidas`; una tabla preexistente con `crear_en_despliegue: true`. **Se comprueba:** `agpctl datos check`; agente `manifiesto_datos`.
+**Incorrecto.** `DELETE` en una tabla cuyo código no borra filas, o sin explicar el motivo en la `descripcion`; una tabla preexistente con `crear_en_despliegue: true`. **Se comprueba:** `agpctl datos check`; agente `manifiesto_datos`.
 
 ## 16. `runtime.yaml`: variables y secretos por nombre
 

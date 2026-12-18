@@ -23,11 +23,15 @@ ESPEJOS = {
     "datos_ddl": "mesa_datos_ddl",
     "datos_permisos": "mesa_datos_permisos",
     "datos_plan": "mesa_datos_plan",
+    "datos_procedimientos": "mesa_datos_procedimientos",
 }
-# Los únicos cambios permitidos respecto de la Mesa: cómo se importan entre sí.
+# Los únicos cambios permitidos respecto de la Mesa: cómo se importan entre sí (y dos módulos auxiliares del kit, `mesa_runtime_config` y `mesa_roles_esquema`, que NO son espejos).
 IMPORTS = {
     "from src.helpers import datos_ddl\n": "from agpctl import mesa_datos_ddl as datos_ddl\n",
+    "from src.helpers import datos_ddl, datos_procedimientos\n": "from agpctl import mesa_datos_ddl as datos_ddl\nfrom agpctl import mesa_datos_procedimientos as datos_procedimientos\n",
     "from src.helpers.datos_permisos import ": "from agpctl.mesa_datos_permisos import ",
+    "from src.helpers import runtime_config\n": "from agpctl import mesa_runtime_config as runtime_config\n",
+    "from src.helpers import roles_esquema as re_\n": "from agpctl import mesa_roles_esquema as re_\n",
 }
 MARCA_INICIO = "# ===== ESPEJO DE LA MESA: inicio del código (no editar a mano; regenerar con scripts/sincronizar_espejos_mesa.py) =====\n"
 ENCABEZADO = (

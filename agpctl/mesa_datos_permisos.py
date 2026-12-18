@@ -1,8 +1,8 @@
 # ESPEJO de la Mesa de Requerimientos (backend/src/helpers/datos_permisos.py), copiado sin cambios de lógica: solo se adaptan los imports.
 # La Mesa es la fuente de verdad: son las mismas reglas con las que valida el plan antes de que IT apruebe.
 # Si la Mesa cambia una regla, se regenera con `python scripts/sincronizar_espejos_mesa.py --mesa <repo de la Mesa>`; no se edita a mano.
-# ESPEJO-COMMIT: 3b311cdd4851b068973ea7bfb4ec04398075e16c
-# ESPEJO-SHA256: 29fec49046522e67d72923b59117d83a2d64eca21eb00ffac9ace9816b340b7b
+# ESPEJO-COMMIT: 4920a98d9e7004394a5b55c8d3bdfbcfa42812a8
+# ESPEJO-SHA256: f03bc78ebca1a9955f4d6f055b1aa5432070304572e765a645470e82299c3cea
 # ===== ESPEJO DE LA MESA: inicio del código (no editar a mano; regenerar con scripts/sincronizar_espejos_mesa.py) =====
 """Permisos de un desarrollo sobre bases de datos que YA existen: qué pide, el documento que IT aprueba y el script cerrado que lo aplica.
 
@@ -14,11 +14,12 @@ secretos de conexión salen de `.agp/runtime.yaml` (variables `<PREFIJO>DB_DATAB
 lo que no está declarado no se concede.
 
 Qué se concede y qué no:
-  - SELECT, INSERT y UPDATE por tabla. INSERT/UPDATE son una excepción (se marca como escritura y exige explicar el motivo en la descripción de la tabla).
-  - Nunca DELETE ni permisos de esquema. La sensibilidad de la tabla y de sus columnas es INFORMATIVA: no bloquea ni pide una aprobación aparte (decisión del 2026-11-05:
+  - SELECT, INSERT, UPDATE y DELETE por tabla. INSERT/UPDATE/DELETE son una excepción (se marca como escritura y exige explicar el motivo en la descripción de la tabla).
+    DELETE se concede solo a las tablas que lo declaran (decisión de IT del 2026-11-18): el plan las lista PRIMERAS y con el permiso en rojo, para que IT vea qué borra la cuenta.
+  - Nunca permisos de esquema (ALTER, CONTROL, CREATE…). La sensibilidad de la tabla y de sus columnas es INFORMATIVA: no bloquea ni pide una aprobación aparte (decisión del 2026-11-05:
     IT aprueba una sola vez el contrato de despliegue completo). Toda tabla declarada recibe los permisos declarados.
   - Las columnas marcadas como sensibles (p. ej. correos) no bloquean pero IT las ve resaltadas en el documento: aprobarlo es aprobar esa excepción.
-  - Las tablas propias a crear (`crear_en_despliegue`) las cubre `datos_plan`; aquí solo las tablas `preexistente`.
+  - Las tablas propias a crear (`crear_en_despliegue`) las cubre `datos_plan`; aquí las tablas `preexistente` y las propias que YA existen (ver `es_tabla_existente`).
 
 Cuentas de plataforma (una vez por base, las crea IT): `datos-<slug>-prov-{user,pwd}` (la Mesa: crea el rol y la cuenta del desarrollo) y
 `datos-<slug>-worker-{user,pwd}` (el worker: otorga los permisos; el dueño del dato le delegó cada tabla con WITH GRANT OPTION).
@@ -28,10 +29,11 @@ import hashlib
 import re
 
 from agpctl import mesa_datos_ddl as datos_ddl
+from agpctl import mesa_datos_procedimientos as datos_procedimientos
 
 VARIABLE_DESTINOS = "AGP_DATOS_DESTINOS"
 CAMPOS_DEL_PLAN = ("datosPermisos", "datosPermisosSha256")
-OPERACIONES = ("SELECT", "INSERT", "UPDATE")
+OPERACIONES = ("SELECT", "INSERT", "UPDATE", "DELETE")
 _SERVIDOR = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\.database\.windows\.net$")
 _BASE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
@@ -39,10 +41,14 @@ _IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
 _PERMISO = re.compile(r"^[A-Z][A-Z ]{2,40}$")
 _PREFIJOS_DE_BASE = ("agpc-", "agp-")
 _PARTE_DE_NOMBRE_DE_BASE = re.compile(r"^((?:[A-Z0-9]+_)*?)DB_(?:DATABASE|NAME)$")
+_SLUGS_ESPECIALES = {"agpgenesis": "genesis"}
 
 
 def slug_de_base(base):
-    slug = str(base or "").lower().replace("_", "-")
+    nombre = str(base or "").strip().lower()
+    if nombre in _SLUGS_ESPECIALES:
+        return _SLUGS_ESPECIALES[nombre]
+    slug = nombre.replace("_", "-")
     for prefijo in _PREFIJOS_DE_BASE:
         if slug.startswith(prefijo) and len(slug) > len(prefijo):
             return slug[len(prefijo):]
@@ -73,9 +79,9 @@ def motivo_de_destino_no_habilitado(d, restrictivos=(), faltan_secretos=None):
     `faltan_secretos(nombres)` devuelve los nombres que no existen y lanza si no puede comprobarlo: ante un fallo se bloquea (nunca se da por habilitado).
     Sin `faltan_secretos` solo vale la lista restrictiva (compatibilidad con quien no puede consultar el vault)."""
     restrictivos = set(restrictivos or ())
-    clave = f"{d['servidor']}/{d['base']}".lower()
-    if restrictivos and clave not in restrictivos:
-        return f"el destino {d['servidor']}/{d['base']} no está entre los destinos que IT permitió (AGP_DATOS_DESTINOS restringe los destinos de datos)"
+    no_permitido = _destino_fuera_de_lista(d, restrictivos)
+    if no_permitido:
+        return no_permitido
     nombres = secretos_de_cuentas_de_plataforma(d["slug"])
     if faltan_secretos is None:
         return None if restrictivos else _mensaje_de_cuentas(d, nombres)
@@ -85,6 +91,13 @@ def motivo_de_destino_no_habilitado(d, restrictivos=(), faltan_secretos=None):
         return (f"no se pudo comprobar en el vault de desarrollos si existen las cuentas de plataforma de {d['base']}: por seguridad el destino "
                 f"{d['servidor']}/{d['base']} no se da por habilitado")
     return _mensaje_de_cuentas(d, faltan) if faltan else None
+
+
+def _destino_fuera_de_lista(d, restrictivos):
+    """Restricción del contrato, sin consultar cuentas, secretos ni servidores."""
+    if restrictivos and f"{d['servidor']}/{d['base']}".lower() not in set(restrictivos):
+        return f"el destino {d['servidor']}/{d['base']} no está entre los destinos que IT permitió (AGP_DATOS_DESTINOS restringe los destinos de datos)"
+    return None
 
 
 def _mensaje_de_cuentas(d, faltan):
@@ -124,21 +137,37 @@ def _texto_corto(valor, largo=160):
     return " ".join(str(valor or "").split())[:largo]
 
 
-def leer_destinos(mapeo, excluir=None):
-    """(destinos, problemas): las tablas `preexistente` del manifiesto agrupadas por servidor y base.
+def es_tabla_existente(esquema, tabla):
+    """True si la tabla ya existe y solo hay que concederle permisos a la cuenta acotada: origen `preexistente`, o una tabla `propia_del_desarrollo` que la Mesa NO crea
+    (sin `crear_en_despliegue`) y que vive en un esquema que no es `app_*`. Caso SOLPED: SCSolped es un esquema de producción PROPIO del desarrollo (propiedad canónica
+    para el IED) creado antes por sus scripts, no por la Mesa; sin esto su conexión quedaba fuera de todo plan y exigía los secretos ya cargados."""
+    origen = tabla.get("origen")
+    if origen == "preexistente":
+        return True
+    return origen == "propia_del_desarrollo" and tabla.get("crear_en_despliegue") is not True and not str(esquema or "").lower().startswith("app_")
+
+
+def leer_destinos(mapeo, excluir=None, leer_archivo=None):
+    """(destinos, problemas): las tablas existentes del manifiesto (`preexistente` o propias ya creadas, ver `es_tabla_existente`) agrupadas por servidor y base.
 
     `excluir` = (servidor, base) de las tablas propias del desarrollo: esa base la cubre `datos_plan` (que ya otorga su SELECT)."""
     problemas, grupos = [], {}
     for fuente in (mapeo or {}).get("fuentes_datos") or []:
         servidor, base = str(fuente.get("server") or "").lower(), str(fuente.get("database") or "")
-        tablas = [(str(e.get("schema") or ""), t) for e in fuente.get("esquemas") or [] for t in e.get("tablas") or [] if t.get("origen") == "preexistente" and not datos_ddl.es_dato_local(fuente, t)]
-        if not tablas:
+        tablas = [(str(e.get("schema") or ""), t) for e in fuente.get("esquemas") or [] for t in e.get("tablas") or [] if es_tabla_existente(e.get("schema"), t) and not datos_ddl.es_dato_local(fuente, t)]
+        procs = [(str(e.get("schema") or ""), p) for e in fuente.get("esquemas") or [] for p in e.get("procedimientos") or []]
+        if not tablas and not procs:
             continue
         if excluir and base.lower() == str(excluir[1] or "").lower() and (not servidor or servidor == str(excluir[0] or "").lower()):
+            if procs:
+                problemas.append(f"{base}: EXECUTE en la base propia requiere un contrato de permisos separado; no se ignora")
             continue
         etiqueta_base = base or str(fuente.get("database_id") or "?")
-        if not servidor or not _SERVIDOR.fullmatch(servidor):
-            problemas.append(f"{etiqueta_base}: la fuente debe declarar `server` con el nombre del servidor Azure SQL (*.database.windows.net)")
+        if not servidor:
+            problemas.append(f"{etiqueta_base}: falta `server`; declare el nombre del servidor Azure SQL (*.database.windows.net)")
+            continue
+        if not _SERVIDOR.fullmatch(servidor):
+            problemas.append(f"{etiqueta_base}: `server` no es un nombre de servidor Azure SQL válido (*.database.windows.net); una dirección local como 127.0.0.1 no sirve para desplegar")
             continue
         if not _BASE.fullmatch(base):
             problemas.append(f"{etiqueta_base}: nombre de base inválido")
@@ -159,9 +188,9 @@ def leer_destinos(mapeo, excluir=None):
                 problemas.append(f"{etiqueta}: " + (f"{', '.join(fuera)} no se otorga por esta vía (solo {', '.join(OPERACIONES)})" if fuera
                                                      else "no declara operaciones_permitidas"))
             permisos = [o for o in OPERACIONES if o in operaciones]
-            escritura = any(o in permisos for o in ("INSERT", "UPDATE"))
+            escritura = any(o in permisos for o in ("INSERT", "UPDATE", "DELETE"))
             if escritura and not _texto_corto(tabla.get("descripcion")):
-                problemas.append(f"{etiqueta}: escribe (INSERT/UPDATE) pero su descripción no dice para qué; es una excepción y IT necesita el motivo")
+                problemas.append(f"{etiqueta}: escribe (INSERT/UPDATE/DELETE) pero su descripción no dice para qué; es una excepción y IT necesita el motivo")
             clave = (esquema.lower(), nombre.lower())
             if clave in destino["tablas"]:
                 problemas.append(f"{etiqueta}: tabla repetida en el manifiesto")
@@ -169,10 +198,22 @@ def leer_destinos(mapeo, excluir=None):
                 "objeto": f"{esquema}.{nombre}", "esquema": esquema, "tabla": nombre, "permisos": permisos, "escritura": escritura,
                 "sensibilidad": str(tabla.get("sensibilidad") or ""), "motivo": _texto_corto(tabla.get("descripcion")),
                 "columnasSensibles": sorted(str(c.get("name")) for c in tabla.get("columnas") or [] if c.get("sensible") is True)}
+        for esquema, declaration in procs:
+            try:
+                proc = datos_procedimientos.read(esquema, declaration, leer_archivo)
+                if any(p["objeto"].lower() == proc["objeto"].lower() for p in destino.get("procedimientos", [])) or (esquema.lower(), proc["procedimiento"].lower()) in destino["tablas"]:
+                    raise ValueError("Procedimiento repetido o nombre compartido con tabla")
+                destino.setdefault("procedimientos", []).append(proc)
+            except ValueError as exc:
+                problemas.append(f"{base}: {exc}")
     destinos = []
     for clave in sorted(grupos):
         d = grupos[clave]
-        d["tablas"] = [d["tablas"][k] for k in sorted(d["tablas"])]
+        # Las tablas con DELETE van primero (IT ve de entrada qué puede borrar la cuenta); dentro de cada grupo, por nombre. No se agrega ninguna clave a la tabla:
+        # `datosPermisos` entra entero al hash del plan y una clave nueva invalidaría los planes ya aprobados.
+        d["tablas"] = [d["tablas"][k] for k in sorted(d["tablas"], key=lambda k: ("DELETE" not in d["tablas"][k]["permisos"], k))]
+        if d.get("procedimientos"):
+            d["procedimientos"] = sorted(d["procedimientos"], key=lambda p: p["objeto"].lower())
         d["slug"] = slug_de_base(d["base"])
         if not _SLUG.fullmatch(d["slug"]):
             problemas.append(f"{d['base']}: no se puede derivar un nombre de cuenta de plataforma de esa base")
@@ -190,7 +231,7 @@ def _q(identificador):
 
 def script_de_destino(destino):
     """T-SQL cerrado que otorga exactamente lo declarado al rol del desarrollo. Cada tabla: comprueba que exista, retira SOLO lo que el rol tiene y el manifiesto ya no declara
-    (un REVOKE de un permiso que la cuenta del worker no tiene delegado falla aunque el rol no lo tenga) y otorga lo declarado. Sin DELETE ni permisos de esquema. Los identificadores ya pasaron la validación estricta."""
+    (un REVOKE de un permiso que la cuenta del worker no tiene delegado falla aunque el rol no lo tenga) y otorga lo declarado (DELETE solo si la tabla lo declara). Sin permisos de esquema. Los identificadores ya pasaron la validación estricta."""
     validar_destino(destino)
     rol = destino["rol"]
     lineas = ["-- Generado por la Mesa a partir del manifiesto aprobado. No editar a mano: el hash entra en el plan de IT.",
@@ -202,6 +243,15 @@ def script_de_destino(destino):
                       f"AND grantee_principal_id = DATABASE_PRINCIPAL_ID(N'{rol}') AND permission_name = N'{o}' AND state IN ('G', 'W')) "
                       f"REVOKE {o} ON OBJECT::{_q(t['esquema'])}.{_q(t['tabla'])} FROM {_q(rol)};") for o in OPERACIONES if o not in t["permisos"]],
                    f"GRANT {', '.join(t['permisos'])} ON OBJECT::{_q(t['esquema'])}.{_q(t['tabla'])} TO {_q(rol)};"]
+    if destino.get("procedimientos"):
+        lineas += datos_procedimientos.role_security_sql(destino)
+    for p in destino.get("procedimientos", []):
+        lineas += datos_procedimientos.verification_sql(p)
+        lineas += [f"IF EXISTS (SELECT 1 FROM sys.database_permissions WHERE grantee_principal_id=DATABASE_PRINCIPAL_ID(N'{rol}') "
+                   f"AND ((class=0 AND permission_name IN ('EXECUTE','CONTROL')) OR (class=3 AND permission_name IN ('EXECUTE','CONTROL')) "
+                   f"OR (class=1 AND major_id=OBJECT_ID(N'{p['objeto']}') AND (state='W' OR permission_name='CONTROL')))) "
+                   "THROW 50024, N'El rol tiene permisos amplios o delegables; requiere revisión de IT.', 1;",
+                   f"GRANT EXECUTE ON OBJECT::{_q(p['esquema'])}.{_q(p['procedimiento'])} TO {_q(rol)};"]
     lineas += ["COMMIT TRANSACTION;", ""]
     return "\n".join(lineas)
 
@@ -217,10 +267,14 @@ def validar_destino(destino):
                 or not t.get("permisos") or not set(t["permisos"]) <= set(OPERACIONES)):
             raise ValueError("Tabla o permiso fuera de la norma")
 
+    for p in destino.get("procedimientos", []):
+        datos_procedimientos.validate_plan(p)
+
 
 def sentencias_de_reconciliacion(destino, existentes):
     """REVOKE de lo que el rol tiene en la base y el manifiesto ya no declara. `existentes` = [(esquema, objeto, permiso)]. Solo quita permisos: nunca otorga."""
     declarado = {(t["esquema"].lower(), t["tabla"].lower()): set(t["permisos"]) for t in destino["tablas"]}
+    declarado.update({(p["esquema"].lower(), p["procedimiento"].lower()): {"EXECUTE"} for p in destino.get("procedimientos", [])})
     sentencias = []
     for esquema, objeto, permiso in sorted(existentes):
         if permiso in declarado.get((str(esquema).lower(), str(objeto).lower()), set()):
@@ -234,6 +288,7 @@ def sentencias_de_reconciliacion(destino, existentes):
 def faltan_o_sobran(destino, existentes):
     """(faltan, sobran) respecto de lo declarado, como textos `esquema.tabla permiso`."""
     esperado = {(t["esquema"].lower(), t["tabla"].lower(), p): f"{t['objeto']} {p}" for t in destino["tablas"] for p in t["permisos"]}
+    esperado.update({(p["esquema"].lower(), p["procedimiento"].lower(), "EXECUTE"): f"{p['objeto']} EXECUTE" for p in destino.get("procedimientos", [])})
     actual = {(str(e).lower(), str(o).lower(), str(p)): f"{e}.{o} {p}" for e, o, p in existentes}
     return sorted(esperado[k] for k in esperado.keys() - actual.keys()), sorted(actual[k] for k in actual.keys() - esperado.keys())
 
@@ -242,14 +297,22 @@ def _hash(destinos):
     return hashlib.sha256("\n".join(f"{d['servidor']}/{d['base']}:{d['scriptSha256']}" for d in destinos).encode("utf-8")).hexdigest()
 
 
-def plan_de_permisos(mapeo, variables, secretos, *, destinos_configurados=(), habilitado=False, excluir=None, faltan_secretos=None, comprobar_habilitacion=True):
+def plan_de_permisos(mapeo, variables, secretos, *, destinos_configurados=(), habilitado=False, excluir=None, faltan_secretos=None, comprobar_habilitacion=True, validar_contrato=False, leer_archivo=None):
     """(info, bloqueos). `info` es None si el manifiesto no pide permisos sobre bases existentes.
 
     Con `habilitado` (AGP_DATOS_ENABLED) los problemas bloquean el plan y cada destino debe estar habilitado (existen sus cuentas de plataforma en el vault:
     `faltan_secretos`; AGP_DATOS_DESTINOS, si trae algo, restringe). `comprobar_habilitacion=False` (el worker, que no puede listar el vault y lo comprueba al leer
     su propia cuenta) omite esa comprobación pero no el resto. Sin habilitar, la ejecución automática está apagada:
-    el documento se genera igual para que IT lo vea y lo configure a mano, y los problemas quedan como observaciones (no bloquean, para no romper despliegues vigentes)."""
-    destinos, problemas = leer_destinos(mapeo, excluir)
+    el documento se genera igual para que IT lo vea y lo configure a mano, y los problemas quedan como observaciones.
+    `validar_contrato=True` exige la estructura y las restricciones de datos también sin aprovisionamiento. El preflight oficial valida
+    el manifiesto completo.
+    No exige existencia de cuentas/secretos ni activa permisos cuando `habilitado=False`."""
+    destinos, problemas = leer_destinos(mapeo, excluir, leer_archivo)
+    if any(d.get("procedimientos") for d in destinos):
+        from agpctl import mesa_runtime_config as runtime_config
+        if leer_archivo is None or "datos.execute/v1" not in runtime_config.capacidades_de(leer_archivo):
+            problemas.append("EXECUTE requiere capacidades: [datos.execute/v1] en el runtime válido; Mesa y worker deben soportarla")
+
     if not destinos and not problemas:
         return None, []
     secretos_de_la_mesa = []
@@ -262,6 +325,16 @@ def plan_de_permisos(mapeo, variables, secretos, *, destinos_configurados=(), ha
         d["secretos"] = conexion
         d["cuenta"], d["rol"] = _nombres_de_cuenta(conexion["user"])
         secretos_de_la_mesa += list(conexion.values())
+        if validar_contrato:
+            motivo = _destino_fuera_de_lista(d, destinos_configurados)
+            if motivo:
+                problemas.append(f"{d['base']}: {motivo}")
+    # Los errores del contrato se rechazan antes de comprobar cuentas de plataforma.
+    if problemas and (habilitado or validar_contrato):
+        return None, [f"Datos: {p}" for p in problemas]
+    for d in destinos:
+        if "rol" not in d:
+            continue
         if habilitado and comprobar_habilitacion:
             motivo = motivo_de_destino_no_habilitado(d, destinos_configurados, faltan_secretos)
             if motivo:
@@ -293,13 +366,20 @@ def documento(info, desarrollo):
                    f"- Cuentas de plataforma de esta base: `datos-{d['slug']}-prov-*` (la Mesa) y `datos-{d['slug']}-worker-*` (el worker)", "",
                    "| Tabla | Permisos | Sensibilidad | Motivo |", "|---|---|---|---|"]
         for t in d["tablas"]:
-            marca = " (ESCRITURA: excepción)" if t["escritura"] else ""
+            marca = (" (ESCRITURA: excepción)" if t["escritura"] else "") + (" (DELETE: la cuenta puede BORRAR filas)" if "DELETE" in t["permisos"] else "")
             lineas.append(f"| {t['objeto']} | {', '.join(t['permisos'])}{marca} | {t['sensibilidad']} | {t['motivo'] or '—'} |")
+        for p in d.get("procedimientos", []):
+            lineas += [f"| {p['objeto']} (PROCEDIMIENTO) | EXECUTE por objeto | — | {p['motivo']} |",
+                       f"Definición revisable: `{p['definitionFile']}` · SHA-256 UTF-16LE/LF: `{p['definitionSha256']}` · tablas: {', '.join(p['tablas'])}",
+                       "El worker requiere EXECUTE WITH GRANT OPTION y VIEW DEFINITION solo sobre el módulo, y metadata de sus tablas. La Mesa delega VIEW DEFINITION de la cuenta y rol de este desarrollo; no concede EXECUTE a nivel de base ni esquema."]
+        borran = [t["objeto"] for t in d["tablas"] if "DELETE" in t["permisos"]]
+        if borran:
+            lineas += ["", "Tablas con DELETE (listadas primero; la cuenta podrá BORRAR filas, excepción que IT aprueba): " + ", ".join(borran)]
         sensibles = [f"{t['objeto']}: {', '.join(t['columnasSensibles'])}" for t in d["tablas"] if t["columnasSensibles"]]
         if sensibles:
             lineas += ["", "Columnas sensibles que la cuenta podrá leer (IT las aprueba al aprobar): " + "; ".join(sensibles)]
         lineas += ["", f"Hash del script: `{d['scriptSha256']}`", ""]
-    lineas += ["Nunca se otorga DELETE ni permisos de esquema. Retirar una tabla o un permiso del manifiesto exige aprobar un plan nuevo y revoca lo ya otorgado."]
+    lineas += ["DELETE solo se otorga a las tablas que lo declaran; nunca permisos de esquema. Retirar una tabla o un permiso del manifiesto exige aprobar un plan nuevo y revoca lo ya otorgado."]
     if info.get("datosPermisosObservaciones"):
         lineas += ["", "Observaciones (no bloquean mientras la ejecución automática esté apagada):"] + [f"- {o}" for o in info["datosPermisosObservaciones"]]
     return "\n".join(lineas) + "\n"
