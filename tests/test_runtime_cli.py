@@ -96,10 +96,11 @@ class RuntimeTests(unittest.TestCase):
 
     def test_expo_y_variables_de_app_service_no_se_declaran(self):
         self._write("app/config.ts", "const a = process.env.EXPO_PUBLIC_API_URL;\n")
-        self._write("api/index.js", "const azure = process.env.WEBSITE_SITE_NAME;\n")
+        self._write("api/index.js", "const azure = process.env.WEBSITE_SITE_NAME; const id = process.env.BLOB_IDENTITY_CLIENT_ID;\n")
         tipos = {v["name"]: v["tipo"] for v in runtime.plan(self.repo)["variables"]}
         self.assertEqual("build", tipos["EXPO_PUBLIC_API_URL"])
         self.assertEqual("omitir", tipos["WEBSITE_SITE_NAME"])
+        self.assertEqual("omitir", tipos["BLOB_IDENTITY_CLIENT_ID"])
         self.assertTrue(runtime.check(self.repo)["valid"])
 
     def test_reservadas_y_build_no_se_declaran(self):

@@ -23,6 +23,8 @@ _RESERVADAS = ("WEBSITES_", "WEBSITE_", "DOCKER_", "AZURE_", "AGP_DEV_", "AGP_EN
 _DEL_SISTEMA = {"PATH", "HOME", "PWD", "USER", "HOSTNAME", "LANG", "LC_ALL", "TZ", "PYTHONPATH", "PYTHONUNBUFFERED", "PORT",
                 "NODE_ENV", "CI", "TERM", "SHELL", "TMPDIR", "TEMP", "TMP", "DEBUG"}
 # Catálogo IED de solo lectura (Mesa: fuentes_solo_lectura.py). Prefijo de variable -> id de fuente.
+# App Settings que fija IT y no se escriben en el repositorio (NORMA-ALMACENAMIENTO-BLOB.md §6).
+_FIJADAS_POR_IT = {"BLOB_IDENTITY_CLIENT_ID"}
 _FUENTES = {"CALENDARIO": "calendar", "PRODUCTIVITY": "productivity", "AGPCOL": "agpcol", "SAGA": "saga", "COMERCIAL": "comercial"}
 _SECRETO = re.compile(r"(PASSWORD|PASSWD|PWD|SECRET|TOKEN|API_?KEY|PRIVATE|CREDENTIAL|CONNECTION|DATABASE_URL|(^|_)KEY$|(^|_)USER$|(^|_)SERVER$)")
 _CANTIDAD = re.compile(r"(EXPIRE|EXPIRES|TTL|(^|_)MAX(_|$)|MINUTES|SECONDS|TIMEOUT|TOKENS$|(^|_)LIMIT)")
@@ -91,6 +93,8 @@ def clasificar(nombre: str, defecto: str | None) -> tuple[str, str]:
     """(tipo, motivo). tipo: omitir | build | fuente | secreto | env | decidir."""
     if nombre in _DEL_SISTEMA:
         return "omitir", "variable del sistema"
+    if nombre in _FIJADAS_POR_IT:
+        return "omitir", "App Setting que fija IT (norma de Blob); no se escribe en el repositorio"
     if any(nombre.startswith(p) for p in _RESERVADAS):
         return "omitir", "la fija la plataforma o la Mesa; un desarrollo no la redefine"
     if nombre.startswith(("VITE_", "NEXT_PUBLIC_", "EXPO_PUBLIC_")):
